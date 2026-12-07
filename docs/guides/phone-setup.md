@@ -49,7 +49,7 @@ dsh --version       # 应能输出版本；没有这个命令就走 1.3
 ### 1.2 安装（推荐）
 
 ```bash
-dsh plugin --profile desktop add "git+https://github.com/cxabc4/dsh-mesh.git#v0.4.0"
+dsh plugin --profile desktop add "git+https://github.com/cxabc4/dsh-mesh.git#v0.5.0"
 ```
 
 等它跑完。成功的话最后几行会是：
@@ -68,7 +68,7 @@ Done in ... using pnpm ...
 ```bash
 node "$DSH_HOME/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.mjs" \
   --dir "$DSH_HOME/profiles/desktop" \
-  add "git+https://github.com/cxabc4/dsh-mesh.git#v0.4.0"
+  add "git+https://github.com/cxabc4/dsh-mesh.git#v0.5.0"
 ```
 
 > 路径若不对，用 `find / -name pnpm.mjs -path '*dependencies*' 2>/dev/null` 找一下。
@@ -450,7 +450,7 @@ OUTSIDE_ROOTS: path "..." is outside every allowed root
 
 ```bash
 # 手机：装 + 配置 + 配对 + 连
-dsh plugin --profile desktop add "git+https://github.com/cxabc4/dsh-mesh.git#v0.4.0"
+dsh plugin --profile desktop add "git+https://github.com/cxabc4/dsh-mesh.git#v0.5.0"
 # 改 cordis.patch.yml：certificatePolicy: system + url wss://<你的隧道域名>:<公网端口>/dsh-mesh
 # 重启 App → mesh_status 拿手机 id → PC 上 mesh_pair create → 手机 mesh_pair accept → mesh_connect
 ```
