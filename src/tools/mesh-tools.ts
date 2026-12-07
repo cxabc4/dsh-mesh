@@ -716,6 +716,100 @@ function renderConfigured(value: Record<string, unknown>): string {
   return lines.join("\n");
 }
 
+/** List a peer's DSH sessions (mesh_sessions tool). */
+export function meshSessionsTool(deps: ToolDependencies): ToolDefinition {
+  return {
+    name: "mesh_sessions",
+    description:
+      "List the DSH sessions on a peer device: id, working directory, title, last activity, and how big each log is. This reads the other device's own session log, so it shows what that device has actually been talking about — the conversations, not a screenshot of its screen. Requires the peer to allow reading its sessions directory.",
+    parameters: {
+      type: "object",
+      properties: {
+        device: { type: "string", description: "Peer alias or device id." },
+        limit: { type: "number", description: "How many sessions to list, newest first. Defaults to 20, max 200." },
+      },
+      required: ["device"],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: "object" },
+      render: (_args, value) => text(renderSessions(value as Record<string, unknown>)),
+    },
+    async execute(args, exec) {
+      const result = await deps.manager.request(deviceArg(args), "mesh.sessions.list", { limit: args["limit"] }, { signal: exec.signal });
+      return lossless(result);
+    },
+  };
+}
+
+/** Read one peer session's conversation (mesh_session_read tool). */
+export function meshSessionReadTool(deps: ToolDependencies): ToolDefinition {
+  return {
+    name: "mesh_session_read",
+    description:
+      "Read one conversation from a peer device: the user's messages, the assistant's replies, and which tools ran. Identify the session with the `cwdKey` and `id` that mesh_sessions returns. Use `fromIndex` to continue where a previous read stopped.",
+    parameters: {
+      type: "object",
+      properties: {
+        device: { type: "string", description: "Peer alias or device id." },
+        cwdKey: { type: "string", description: "The session's `cwdKey` from mesh_sessions." },
+        id: { type: "string", description: "The session's `id` from mesh_sessions." },
+        maxMessages: { type: "number", description: "How many messages to return. Defaults to 200, max 2000." },
+        fromIndex: { type: "number", description: "Skip messages before this log index, to page a long session." },
+      },
+      required: ["device", "cwdKey", "id"],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: "object" },
+      render: (_args, value) => text(renderSessionRead(value as Record<string, unknown>)),
+    },
+    async execute(args, exec) {
+      const result = await deps.manager.request(
+        deviceArg(args),
+        "mesh.sessions.read",
+        { cwdKey: args["cwdKey"], id: args["id"], maxMessages: args["maxMessages"], fromIndex: args["fromIndex"] },
+        { signal: exec.signal },
+      );
+      return lossless(result);
+    },
+  };
+}
+
+function renderSessions(value: Record<string, unknown>): string {
+  const sessions = Array.isArray(value["sessions"]) ? (value["sessions"] as Array<Record<string, unknown>>) : [];
+  if (sessions.length === 0) return "No sessions on that device.";
+  const lines = [`sessions on ${String(value["home"] ?? "?")}: ${sessions.length}`];
+  for (const session of sessions) {
+    const at = session["lastActivityAt"] ?? session["createdAt"];
+    const when = typeof at === "number" ? new Date(at).toLocaleString() : "?";
+    const kb = typeof session["bytes"] === "number" ? Math.round(session["bytes"] / 1024) : "?";
+    lines.push(
+      `- ${String(session["id"] ?? "")}  (cwdKey ${String(session["cwdKey"] ?? "")}, ${String(session["cwd"] ?? "?")})`,
+      `    ${String(session["title"] ?? "(untitled)")}`,
+      `    ${when} · ${kb} KB · ${String(session["recordCount"] ?? "?")} records`,
+    );
+  }
+  return lines.join("\n");
+}
+
+function renderSessionRead(value: Record<string, unknown>): string {
+  const summary = typeof value["summary"] === "object" && value["summary"] !== null ? (value["summary"] as Record<string, unknown>) : {};
+  const messages = Array.isArray(value["messages"]) ? (value["messages"] as Array<Record<string, unknown>>) : [];
+  const lines = [
+    `${String(summary["title"] ?? "(untitled)")} — ${String(summary["id"] ?? "")}`,
+    `${String(summary["cwd"] ?? "?")} · ${messages.length} message(s)${value["truncated"] === true ? " · truncated, pass fromIndex to continue" : ""}`,
+    "",
+  ];
+  for (const message of messages) {
+    const role = String(message["role"] ?? "");
+    const tool = message["tool"];
+    const text = String(message["text"] ?? "").split("\n").slice(0, 6).join("\n  ");
+    lines.push(`[${role}]${tool ? " «" + String(tool) + "»" : ""} ${text}`, "");
+  }
+  return lines.join("\n");
+}
+
 export function createTools(deps: ToolDependencies): ToolDefinition[] {
   return [
     meshStatusTool(deps),
@@ -736,6 +830,8 @@ export function createTools(deps: ToolDependencies): ToolDefinition[] {
     meshConnectTool(deps),
     meshDisconnectTool(deps),
     meshConfigureTool(deps),
+    meshSessionsTool(deps),
+    meshSessionReadTool(deps),
   ];
 }
 

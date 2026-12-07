@@ -46,6 +46,23 @@ function resolveStateDir(config: MeshConfig): string {
   return path.join(os.homedir(), ".dsh", "dsh-mesh");
 }
 
+/**
+ * Resolve `$DSH_HOME` the way DSH itself does: the env var when set, else `~/.dsh`.
+ *
+ * Kept separate from `resolveStateDir` because they answer different questions: that one
+ * finds where this plugin may write its own state, this one finds where DSH keeps session
+ * logs. A deployment can point them at different places.
+ */
+function resolveDshHome(): string | undefined {
+  const home = process.env["DSH_HOME"];
+  if (typeof home === "string" && home.length > 0) return home;
+  try {
+    return path.join(os.homedir(), ".dsh");
+  } catch {
+    return undefined;
+  }
+}
+
 /** Default device name: the OS hostname, so a peer list reads naturally. */
 function defaultDeviceName(): string {
   try {
@@ -151,6 +168,9 @@ export async function apply(ctx: MeshContext, rawConfig: unknown = {}): Promise<
     deviceId: () => manager.deviceId,
     capabilityDocument: () => manager.capabilityDocument(),
     taskRunner: () => runner,
+    // DSH keeps its session logs under $DSH_HOME/sessions; a peer asking "what has this
+    // device been doing" reads them through the handlers above.
+    dshHome: () => resolveDshHome(),
   });
 
   // Handlers live on each link's own RPC peer, so they are installed per handshake. This

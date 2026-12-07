@@ -4,9 +4,31 @@
 
 | # | 概念 | 本插件状态 |
 |---|---|---|
-| 1 | **远程查看另一台设备的会话** | 不提供。没有远程 UI，也不接管对端界面。 |
+| 1 | **远程查看另一台设备的会话** | **已实现**（`mesh_sessions` / `mesh_session_read`）：读对端的会话日志，不接管它的界面。 |
 | 2 | **在本地 DSH 真正接续同一会话** | **未实现**。 |
 | 3 | **在当前会话内调用另一台设备的原生 Agent** | **已实现**（`mesh_delegate`）。 |
+
+## 第 1 项是怎么做到的
+
+DSH 把每个会话落成一份追加式日志：
+
+```
+$DSH_HOME/sessions/<cwd-key>/<session-id>/session.v4.jsonl.zstd
+```
+
+它是**多帧 zstd**（每次追加一帧），逐帧解压后每行是一条 `{type, seq, time, data}` 记录。
+`mesh_sessions` 读头部帧拿标题、工作目录、最后活动时间；`mesh_session_read` 逐帧解码后把
+`user/message`、`assistant/message`、`tool/call`、`tool/result` 投影成对话。
+
+两处刻意的设计：
+
+- **默认不可读。** 会话日志是设备上最敏感的文件，用户的每一句话都在里面。所以读取要求
+  `$DSH_HOME/sessions` 本身出现在 `permissions.allowedRoots` 里——共享一个项目目录不等于
+  共享聊天记录。空 `allowedRoots` 意味着完全读不到。
+- **只读投影，不搬原文。** 返回的是 role/text/tool 三个字段，原始记录留在对端。
+
+会话 id 与 cwd-key 必须同时匹配一个真实存在的目录，`..`、分隔符、绝对路径都无法逃出
+sessions 根目录（`NO_SESSION`）。
 
 ## 第 3 项是怎么做到的
 
